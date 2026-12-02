@@ -398,7 +398,6 @@ export class AmqpClientWrapper extends EventEmitter {
    *   other error, last attempt / no retry configured → dead-letter
    */
 
- 
   private async handle(
     channel: Channel,
     entry: ConsumerEntry,

@@ -8,7 +8,9 @@ config({ path: fileURLToPath(new URL("../../.env", import.meta.url)) });
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
-  throw new Error("DATABASE_URL is not set: add it to packages/db/.env or the environment");
+  throw new Error(
+    "DATABASE_URL is not set: add it to packages/db/.env or the environment",
+  );
 }
 
 export const db = drizzle(databaseUrl);

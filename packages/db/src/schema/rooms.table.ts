@@ -1,11 +1,4 @@
-import {
-  index,
-  integer,
-  pgEnum,
-  pgTable,
-  varchar,
-  text
-} from "drizzle-orm/pg-core";
+import { index, integer, pgEnum, pgTable, varchar } from "drizzle-orm/pg-core";
 import { timestamps } from "../helper/common.schema.js";
 import { usersTable } from "./users.table.js";
 

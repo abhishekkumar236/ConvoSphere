@@ -61,10 +61,7 @@ export class MqttTokenService {
   }
 
   /** Signature, algorithm, audience and expiry are all checked by jwt.verify. */
-  private verify(
-    token: string,
-    audience: string,
-  ): { clientId: string; payload: jwt.JwtPayload } {
+  private verify(token: string, audience: string): { clientId: string; payload: jwt.JwtPayload } {
     let payload: string | jwt.JwtPayload;
     try {
       payload = jwt.verify(token, this.secret, { algorithms: ["HS256"], audience });

@@ -42,10 +42,7 @@ export class Service {
     this.redis = RedisClient.initialize(config.REDIS_URL);
 
     // Verifies session tokens (the api signs them); signs and verifies room tokens (enter-room).
-    const tokens = new MqttTokenService(
-      config.MQTT_TOKEN_SECRET,
-      config.MQTT_TOKEN_EXPIRY,
-    );
+    const tokens = new MqttTokenService(config.MQTT_TOKEN_SECRET, config.MQTT_TOKEN_EXPIRY);
     const guard = new CommandGuard(tokens);
     const publish = (exchange: string, routingKey: string, payload: object) =>
       this.amqp.publish(exchange, routingKey, payload);
@@ -58,9 +55,7 @@ export class Service {
       "send-message": new SendMessage(chat, broadcasts),
       "get-messages": new GetMessages(chat),
     });
-    this.processor = new CommandProcessor(guard, replies, (command) =>
-      events.create(command),
-    );
+    this.processor = new CommandProcessor(guard, replies, (command) => events.create(command));
 
     this.registerListeners();
     this.registerShutdownHandlers();
@@ -78,41 +73,23 @@ export class Service {
       retry: { exchange: RETRY_EXCHANGE, maxAttempts: MAX_ATTEMPTS },
     });
 
-    console.info(
-      `[AMQP] Consuming ${COMMANDS_QUEUE} (prefetch ${COMMANDS_PREFETCH}, ${MAX_ATTEMPTS} attempts)`,
-    );
+    console.info(`[AMQP] Consuming ${COMMANDS_QUEUE} (prefetch ${COMMANDS_PREFETCH}, ${MAX_ATTEMPTS} attempts)`);
   }
 
   private registerListeners(): void {
     this.amqp.on("connect", () => console.info("[AMQP] Connected"));
-    this.amqp.on("disconnect", (error: Error) =>
-      console.warn("[AMQP] Disconnected:", error.message),
+    this.amqp.on("disconnect", (error: Error) => console.warn("[AMQP] Disconnected:", error.message));
+    this.amqp.on("reconnect", ({ attempt, delay }: { attempt: number; delay: number }) =>
+      console.info(`[AMQP] Reconnect attempt ${attempt} in ${delay}ms`)
     );
-    this.amqp.on(
-      "reconnect",
-      ({ attempt, delay }: { attempt: number; delay: number }) =>
-        console.info(`[AMQP] Reconnect attempt ${attempt} in ${delay}ms`),
-    );
-    this.amqp.on("error", (error: Error) =>
-      console.error("[AMQP] Error:", error.message),
-    );
+    this.amqp.on("error", (error: Error) => console.error("[AMQP] Error:", error.message));
     this.redis.on("ready", () => console.info("[REDIS] Ready"));
-    this.redis.on("error", (error: Error) =>
-      console.error("[REDIS] Error:", error.message),
-    );
+    this.redis.on("error", (error: Error) => console.error("[REDIS] Error:", error.message));
     // One line per failed delivery: where it goes next. Never the body (it carries tokens).
     this.amqp.on(
       "handler-failed",
-      ({
-        message,
-        outcome,
-      }: {
-        message: { routingKey: string; attempt: number };
-        outcome: string;
-      }) =>
-        console.warn(
-          `[AMQP] ${message.routingKey} attempt ${message.attempt} failed → ${outcome}`,
-        ),
+      ({ message, outcome }: { message: { routingKey: string; attempt: number }; outcome: string }) =>
+        console.warn(`[AMQP] ${message.routingKey} attempt ${message.attempt} failed → ${outcome}`)
     );
   }
 

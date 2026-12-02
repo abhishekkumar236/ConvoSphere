@@ -30,7 +30,10 @@ export const ParticipantSchema = z.object({
 
 export type IParticipantState = z.infer<typeof ParticipantSchema>;
 
-const ROOM_ACCESS = ["open", "invite_only"] as const satisfies readonly RoomAccess[];
+const ROOM_ACCESS = [
+  "open",
+  "invite_only",
+] as const satisfies readonly RoomAccess[];
 
 /** The part of room:{id} (IRoomState) room-service reads. Other fields are dropped. */
 export const RoomStateSchema = z.object({

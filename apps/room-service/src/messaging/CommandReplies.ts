@@ -8,7 +8,12 @@ export type Publish = (exchange: string, routingKey: string, payload: object) =>
  * commandId/command are null when the message was too broken to read them.
  */
 export type CommandReply =
-  | { commandId: string | null; command: string | null; ok: true; data: unknown }
+  | {
+      commandId: string | null;
+      command: string | null;
+      ok: true;
+      data: unknown;
+    }
   | {
       commandId: string | null;
       command: string | null;
@@ -37,9 +42,14 @@ export class CommandReplies {
     commandId: string | null,
     command: string | null,
     code: string,
-    message: string,
+    message: string
   ): Promise<void> {
-    await this.send(clientId, { commandId, command, ok: false, error: { code, message } });
+    await this.send(clientId, {
+      commandId,
+      command,
+      ok: false,
+      error: { code, message },
+    });
   }
 
   private async send(clientId: string, reply: CommandReply): Promise<void> {

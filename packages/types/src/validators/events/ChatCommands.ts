@@ -8,7 +8,9 @@ export const CHAT_PAGE_DEFAULT = 50;
 export const CHAT_PAGE_MAX = 100;
 
 /** A chat message id: the Redis Stream id, "<ms since 1970>-<n>", e.g. "1764064800000-0". */
-export const ChatMessageIdSchema = z.string().regex(/^\d{1,15}-\d{1,15}$/, "must be a message id");
+export const ChatMessageIdSchema = z
+  .string()
+  .regex(/^\d{1,15}-\d{1,15}$/, "must be a message id");
 
 /** { "text": "hello" }. The room is token.roomId (send-message is a room command). */
 export const SendMessageCommandSchema = BaseCommandSchema.extend({
@@ -30,9 +32,17 @@ export const GetMessagesCommandSchema = BaseCommandSchema.extend({
     .object({
       before: ChatMessageIdSchema.optional(),
       after: ChatMessageIdSchema.optional(),
-      limit: z.number().int().min(1).max(CHAT_PAGE_MAX).default(CHAT_PAGE_DEFAULT),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(CHAT_PAGE_MAX)
+        .default(CHAT_PAGE_DEFAULT),
     })
-    .refine((data) => !(data.before && data.after), "send before or after, not both"),
+    .refine(
+      (data) => !(data.before && data.after),
+      "send before or after, not both",
+    ),
 });
 
 export type ISendMessageCommand = z.infer<typeof SendMessageCommandSchema>;

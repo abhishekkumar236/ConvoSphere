@@ -12,7 +12,10 @@ import { timestamps } from "../helper/common.schema.js";
 import { roomTable } from "./rooms.table.js";
 import { usersTable } from "./users.table.js";
 
-export const roomMemberRoleEnum = pgEnum("room_member_role", ["host", "member"]);
+export const roomMemberRoleEnum = pgEnum("room_member_role", [
+  "host",
+  "member",
+]);
 /** "left" and "banned" rows are kept (not deleted), so rejoining is an update of the same row. */
 export const roomMemberStatusEnum = pgEnum("room_member_status", [
   "active",
