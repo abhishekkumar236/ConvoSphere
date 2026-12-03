@@ -17,7 +17,8 @@
     "amqplib": "^2.4.0",
     "ioredis": "^6.0.0",
     "jsonwebtoken": "^9.0.3",
-    "mqtt": "^5.16.1"
+    "mqtt": "^5.16.1",
+    "types": "*"
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.10",

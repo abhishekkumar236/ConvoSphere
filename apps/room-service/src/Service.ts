@@ -1,7 +1,8 @@
 import { hostname } from "node:os";
-import { AmqpClientWrapper, MqttTokenService, RedisClient } from "helpers";
+import { AmqpClientWrapper, CallPlacement, CallTicketService, MqttTokenService, RedisClient } from "helpers";
 import { config } from "./config/index.js";
 import { EventFactory } from "./services/EventFactory.js";
+import { JoinCall } from "./services/call/JoinCall.js";
 import { EnterRoom } from "./services/room/EnterRoom.js";
 import { ExitRoom } from "./services/room/ExitRoom.js";
 import { ChatStore } from "./services/chat/ChatStore.js";
@@ -23,8 +24,9 @@ import {
  * room-service talks to RabbitMQ over AMQP only. Commands come from the shared quorum queue
  * (each to exactly one instance); replies and broadcasts are published to amq.topic, which
  * delivers them to the apps' MQTT subscriptions. Redis holds what it reads (user:{id},
- * room:{id}), who is in each room (room:{id}:participants) and the rooms' chat for 48 h
- * (room:{id}:messages). No Postgres. See docs/room-service-plan.md.
+ * room:{id}), who is in each room (room:{id}:participants), the rooms' chat for 48 h
+ * (room:{id}:messages) and which media node hosts each room's call (call:{roomId}). No Postgres.
+ * See docs/room-service-plan.md and docs/media-service-plan.md.
  */
 export class Service {
   private readonly amqp: AmqpClientWrapper;
@@ -49,11 +51,14 @@ export class Service {
     const replies = new CommandReplies(publish);
     const broadcasts = new RoomBroadcasts(publish);
     const chat = new ChatStore(this.redis);
+    // Throws at start if the key isn't Ed25519 (the message never contains the key).
+    const callTickets = CallTicketService.fromPrivateKey(config.CALL_TICKET_PRIVATE_KEY);
     const events = new EventFactory({
       "enter-room": new EnterRoom(this.redis, tokens, config.MQTT_TOKEN_EXPIRY, broadcasts),
       "exit-room": new ExitRoom(this.redis, broadcasts),
       "send-message": new SendMessage(chat, broadcasts),
       "get-messages": new GetMessages(chat),
+      "join-call": new JoinCall(this.redis, new CallPlacement(this.redis), callTickets),
     });
     this.processor = new CommandProcessor(guard, replies, (command) => events.create(command));
 

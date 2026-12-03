@@ -1,3 +1,4 @@
+export * from "./CallCommands.js";
 export * from "./ChatCommands.js";
 export * from "./Commands.js";
 export * from "./IBaseCommand.js";

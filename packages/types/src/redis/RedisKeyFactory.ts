@@ -20,6 +20,21 @@ export class RedisKeyFactory {
     return `chat:cmd:${roomId}:${userId}:${commandId}`;
   }
 
+  /** A media node's heartbeat (MediaNodeSchema). Expires on its own when the node stops reporting. */
+  public static mediaNode(nodeId: string): string {
+    return `media:node:${nodeId}`;
+  }
+
+  /** Set of media node ids, so placement can list nodes without scanning keys. */
+  public static mediaNodes(): string {
+    return "media:nodes";
+  }
+
+  /** Which media node hosts the room's call (CallSchema). */
+  public static call(roomId: string): string {
+    return `call:${roomId}`;
+  }
+
   public static roomLock(id: string): string {
     return `${this.LOCK_PREFIX}:room:${id}`;
   }

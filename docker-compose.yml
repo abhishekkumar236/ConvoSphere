@@ -110,3 +110,25 @@ services:
         condition: service_healthy
     networks:
       - convosphere
+
+  # Audio/video calls (docs/media-service-plan.md). One node: its media ports are published on
+  # this machine, so it can't be scaled with --scale (a 2nd node = a 2nd service, other ports).
+  media-service:
+    build:
+      context: .
+      dockerfile: apps/media-service/Dockerfile
+    image: convosphere/media-service
+    container_name: media-1
+    restart: always
+    init: true
+    env_file:
+      - apps/media-service/.env
+    ports:
+      # One UDP + one TCP port per mediasoup worker (MEDIA_WORKER_COUNT=2 → 40000 and 40001).
+      - "40000-40001:40000-40001/udp"
+      - "40000-40001:40000-40001/tcp"
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - convosphere

@@ -2,12 +2,14 @@ import { z } from "zod";
 
 // enter-room: opening a room's screen (returns the room token). exit-room: closing it.
 // send-message / get-messages: the room's temporary chat (48 h, Redis only).
+// join-call: a ticket for the room's audio/video call and the media node hosting it.
 // Joining and leaving a room as a member are REST (POST /rooms/:id/join, /leave).
 export const CommandTypeSchema = z.enum([
   "enter-room",
   "exit-room",
   "send-message",
   "get-messages",
+  "join-call",
 ]);
 
 export type CommandType = z.infer<typeof CommandTypeSchema>;
@@ -21,4 +23,5 @@ export const ROOM_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType>([
   "exit-room",
   "send-message",
   "get-messages",
+  "join-call",
 ]);
