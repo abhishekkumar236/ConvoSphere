@@ -15,6 +15,14 @@ interface WorkerSlot {
   worker: types.Worker;
   webRtcServer: types.WebRtcServer;
   port: number;
+  /** Routers (= calls) on this worker right now. */
+  routers: number;
+}
+
+/** A call's router, and the WebRtcServer its transports must use (the one of the same worker). */
+export interface RouterPlacement {
+  router: types.Router;
+  webRtcServer: types.WebRtcServer;
 }
 
 /**
@@ -25,6 +33,7 @@ interface WorkerSlot {
  *   3 deaths within 60 s → onFatal(): something is wrong with the machine, so the process should
  *                  exit and be restarted rather than keep replacing workers
  *   close()      → every worker closed (an intentional close doesn't count as a death)
+ *   createRouter → a router on the worker with the fewest routers
  */
 export class WorkerPool {
   static readonly MAX_DEATHS = 3;
@@ -59,6 +68,21 @@ export class WorkerPool {
     return this.slots.flatMap((slot) => (slot ? [slot.port] : []));
   }
 
+  /** Throws if no worker is alive (all being replaced). */
+  async createRouter(mediaCodecs: types.RouterRtpCodecCapability[]): Promise<RouterPlacement> {
+    let slot: WorkerSlot | null = null;
+    for (const candidate of this.slots) {
+      if (candidate && (!slot || candidate.routers < slot.routers)) slot = candidate;
+    }
+    if (!slot) throw new Error("No mediasoup worker is alive");
+
+    const router = await slot.worker.createRouter({ mediaCodecs });
+    const owner = slot;
+    owner.routers++;
+    router.observer.once("close", () => owner.routers--);
+    return { router, webRtcServer: owner.webRtcServer };
+  }
+
   close(): void {
     this.closing = true;
     for (const slot of this.slots) slot?.worker.close();
@@ -78,7 +102,7 @@ export class WorkerPool {
         ],
       });
       console.info(`[WORKERS] Worker ${index} (pid ${worker.pid}) listening on ${port} udp+tcp`);
-      return { worker, webRtcServer, port };
+      return { worker, webRtcServer, port, routers: 0 };
     } catch (error) {
       // e.g. the port is taken: don't leave a worker running without its server.
       worker.close();

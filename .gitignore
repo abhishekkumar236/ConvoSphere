@@ -33,6 +33,9 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# Local test tools (e.g. dev/call-page, the mediasoup-client test page)
+dev/
+
 # Misc
 .DS_Store
 *.pem

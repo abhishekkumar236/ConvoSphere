@@ -51,6 +51,19 @@ const PLACE = `
 `;
 
 /**
+ * KEYS: call:{roomId}. ARGV: node id, then "keep" + ttl ms, or "release".
+ * Acts only if call:{roomId} names this node → 1, else 0 (gone, or another node's now).
+ */
+const OWNED = `
+  local raw = redis.call("GET", KEYS[1])
+  if not raw then return 0 end
+  local decoded, call = pcall(cjson.decode, raw)
+  if not decoded or type(call) ~= "table" or call.node ~= ARGV[1] then return 0 end
+  if ARGV[2] == "keep" then redis.call("PEXPIRE", KEYS[1], ARGV[3]) else redis.call("DEL", KEYS[1]) end
+  return 1
+`;
+
+/**
  * Which media node hosts a room's call. One Lua script (atomic), so two join-calls at once for
  * the same room always get the same node:
  *   1. call:{roomId} names a node whose heartbeat is still there → that node, even if it is
@@ -59,7 +72,8 @@ const PLACE = `
  *      (then the fewest calls); call:{roomId} is set to it
  *   3. no such node → null
  * call:{roomId} expires CLAIM_TTL_MS after the last place(), so an unused claim goes away; the
- * hosting node keeps it alive while the call has people (media-service step 3).
+ * hosting node keeps it alive while the call runs (keepAlive) and deletes it when the call
+ * ends (release). Both touch the key only while it names that node.
  * Node ids whose heartbeat expired are removed from media:nodes on the way.
  */
 export class CallPlacement {
@@ -86,5 +100,20 @@ export class CallPlacement {
       throw new Error("Unexpected reply from the call placement script");
     }
     return { node: MediaNodeSchema.parse(JSON.parse(raw)), claimed: status === "claimed" };
+  }
+
+  /** The hosting node, while the call runs: pushes the expiry back. false = not this node's any more. */
+  async keepAlive(roomId: number, nodeId: string): Promise<boolean> {
+    return this.owned(roomId, [nodeId, "keep", String(CallPlacement.CLAIM_TTL_MS)]);
+  }
+
+  /** The hosting node, when the call ends: deletes call:{roomId} if it still names nodeId. */
+  async release(roomId: number, nodeId: string): Promise<boolean> {
+    return this.owned(roomId, [nodeId, "release"]);
+  }
+
+  private async owned(roomId: number, args: string[]): Promise<boolean> {
+    const reply = await this.redis.runScript(OWNED, [RedisKeyFactory.call(String(roomId))], args);
+    return reply === 1;
   }
 }

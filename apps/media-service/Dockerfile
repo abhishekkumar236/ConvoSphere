@@ -31,4 +31,6 @@ WORKDIR /app/apps/media-service
 # Media ports: one UDP + one TCP per worker, from MEDIA_RTC_PORT_BASE (here for the defaults:
 # 2 workers from 40000). Published in docker-compose.yml.
 EXPOSE 40000-40001/udp 40000-40001/tcp
+# Signaling WebSocket (MEDIA_SIGNALING_PORT).
+EXPOSE 4443
 CMD ["node", "--import", "tsx", "src/index.ts"]

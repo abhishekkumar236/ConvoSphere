@@ -127,6 +127,8 @@ services:
       # One UDP + one TCP port per mediasoup worker (MEDIA_WORKER_COUNT=2 → 40000 and 40001).
       - "40000-40001:40000-40001/udp"
       - "40000-40001:40000-40001/tcp"
+      # The signaling WebSocket (MEDIA_SIGNALING_PORT): ws://localhost:4443/ws = MEDIA_PUBLIC_URL.
+      - "4443:4443"
     depends_on:
       redis:
         condition: service_healthy

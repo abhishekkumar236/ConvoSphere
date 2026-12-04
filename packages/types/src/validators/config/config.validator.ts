@@ -27,6 +27,9 @@ export const ConfigSchema = z.object({
   // room-service signs call tickets (join-call) with this Ed25519 private key: base64 of the
   // PKCS#8 DER, one line. Media nodes check them with the public key. Checked to be Ed25519 at start.
   CALL_TICKET_PRIVATE_KEY: z.string().min(1, "CALL_TICKET_PRIVATE_KEY is required"),
+  // Media nodes check call tickets with this Ed25519 public key: base64 of the SPKI DER, one line.
+  // Not a secret. The pair of CALL_TICKET_PRIVATE_KEY.
+  CALL_TICKET_PUBLIC_KEY: z.string().min(1, "CALL_TICKET_PUBLIC_KEY is required"),
   // media-service. This node's name in Redis (media:node:{id}) and in tickets: "media-1".
   MEDIA_NODE_ID: z.string().regex(/^[a-z0-9-]{1,40}$/, "MEDIA_NODE_ID must be lowercase letters, digits or -"),
   // mediasoup workers on this node: one per CPU core in production.
@@ -37,6 +40,8 @@ export const ConfigSchema = z.object({
   MEDIA_ANNOUNCED_ADDRESS: z.string().min(1, "MEDIA_ANNOUNCED_ADDRESS is required"),
   // Where apps open the signaling WebSocket for calls on this node: wss://node-1.media.example.com/ws
   MEDIA_PUBLIC_URL: z.string().regex(/^wss?:\/\//, "MEDIA_PUBLIC_URL must start with ws:// or wss://"),
+  // The port the signaling WebSocket listens on inside the container (MEDIA_PUBLIC_URL reaches it).
+  MEDIA_SIGNALING_PORT: z.coerce.number().int().min(1024).max(65535),
 });
 
 export const ApiConfigSchema = ConfigSchema.pick({
@@ -76,6 +81,8 @@ export const MediaServiceConfigSchema = ConfigSchema.pick({
   MEDIA_RTC_PORT_BASE: true,
   MEDIA_ANNOUNCED_ADDRESS: true,
   MEDIA_PUBLIC_URL: true,
+  MEDIA_SIGNALING_PORT: true,
+  CALL_TICKET_PUBLIC_KEY: true,
 });
 
 export type MediaServiceConfig = z.infer<typeof MediaServiceConfigSchema>;

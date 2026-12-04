@@ -1,16 +1,21 @@
-import { RedisClient } from "helpers";
+import { CallPlacement, CallTicketService, RedisClient } from "helpers";
+import { CallRegistry } from "./calls/CallRegistry.js";
 import { config } from "./config/index.js";
 import { Heartbeat } from "./node/Heartbeat.js";
+import { SignalingServer } from "./signaling/SignalingServer.js";
+import { UsedTickets } from "./signaling/UsedTickets.js";
 import { WorkerPool } from "./workers/WorkerPool.js";
 
 /**
- * One media node: mediasoup workers, and a heartbeat in Redis so call placement can find it.
- * Calls, routers and the signaling WebSocket come in later steps (docs/media-service-plan.md).
- * Nothing per packet touches Redis.
+ * One media node: mediasoup workers, the calls it hosts, the signaling WebSocket apps join them
+ * through, and a heartbeat in Redis so call placement can find it (docs/media-service-plan.md).
+ * Redis is touched once per join and every 30 s per call, never per packet.
  */
 export class Service {
   private readonly redis: RedisClient;
   private readonly workers: WorkerPool;
+  private readonly calls: CallRegistry;
+  private readonly signaling: SignalingServer;
   private readonly heartbeat: Heartbeat;
   private shuttingDown = false;
 
@@ -27,10 +32,20 @@ export class Service {
         void this.deinit(1);
       }
     );
+    this.calls = new CallRegistry(this.workers, new CallPlacement(this.redis), config.MEDIA_NODE_ID);
+    // Throws at start if the key isn't Ed25519 (the message never contains the key).
+    const tickets = CallTicketService.fromPublicKey(config.CALL_TICKET_PUBLIC_KEY);
+    this.signaling = new SignalingServer(config.MEDIA_SIGNALING_PORT, {
+      nodeId: config.MEDIA_NODE_ID,
+      tickets,
+      usedTickets: new UsedTickets(),
+      redis: this.redis,
+      calls: this.calls,
+    });
     this.heartbeat = new Heartbeat(this.redis, config.MEDIA_NODE_ID, config.MEDIA_PUBLIC_URL, () => ({
       workers: this.workers.aliveCount,
-      calls: 0,
-      consumers: 0,
+      calls: this.calls.count,
+      consumers: this.calls.consumerCount,
       draining: this.shuttingDown,
     }));
 
@@ -44,11 +59,14 @@ export class Service {
     // Redis fails fast (no offline queue), so wait for it before the first heartbeat.
     await this.redis.ready();
     await this.workers.start();
+    this.calls.start();
+    await this.signaling.start();
     this.heartbeat.start();
 
     console.info(
       `[SERVICE] ${config.MEDIA_NODE_ID} ready: ${this.workers.aliveCount} workers on ports ` +
-        `${this.workers.ports.join(", ")}, media to ${config.MEDIA_ANNOUNCED_ADDRESS}`
+        `${this.workers.ports.join(", ")}, media to ${config.MEDIA_ANNOUNCED_ADDRESS}, ` +
+        `signaling on ${config.MEDIA_SIGNALING_PORT}`
     );
   }
 
@@ -63,7 +81,10 @@ export class Service {
   }
 
   /**
-   * Leaves Redis first (placement stops choosing this node at once), then stops the workers.
+   * 1. ends every call: apps get node-stopping, then their sockets close; claims start releasing
+   * 2. leaves Redis (placement stops choosing this node)
+   * 3. stops listening
+   * 4. waits for the claims to be released, stops the workers
    * exitCode 1 = stopped because of a failure, so Docker restarts it.
    */
   public async deinit(exitCode: number): Promise<void> {
@@ -71,7 +92,17 @@ export class Service {
     this.shuttingDown = true;
     console.info("[SERVICE] Shutting down...");
 
+    // Step 1 must happen before the first await. mediasoup registers its own SIGTERM/SIGINT
+    // listener (after ours, so it runs right after this returns to the event loop) that closes
+    // every worker; calls still open then would end as call-failed instead of node-stopping.
+    const callsClosed = this.calls.closeAll();
     await this.heartbeat.stop();
+    try {
+      await this.signaling.stop();
+    } catch (error) {
+      console.error("[SERVICE] Signaling stop failed:", (error as Error).message);
+    }
+    await callsClosed;
     this.workers.close();
     try {
       await this.redis.disconnect();
