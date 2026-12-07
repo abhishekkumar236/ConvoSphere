@@ -73,9 +73,11 @@ export type RoomServiceConfig = z.infer<typeof RoomServiceConfigSchema>;
 
 // media-service: mediasoup workers and the node's heartbeat in Redis (docs/media-service-plan.md).
 // The limits above keep the last worker's port valid: at most 65000 + 64 - 1 = 65063.
+// AMQP_URL: call events (call-started, …) published to amq.topic rooms.{id}.events.
 export const MediaServiceConfigSchema = ConfigSchema.pick({
   SERVICE_NAME: true,
   REDIS_URL: true,
+  AMQP_URL: true,
   MEDIA_NODE_ID: true,
   MEDIA_WORKER_COUNT: true,
   MEDIA_RTC_PORT_BASE: true,

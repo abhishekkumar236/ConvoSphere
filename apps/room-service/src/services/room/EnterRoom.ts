@@ -1,5 +1,6 @@
 import type { MqttTokenService, Parser, RedisClient } from "helpers";
 import {
+  CallSchema,
   ClientId,
   JoinCommandSchema,
   ParticipantSchema,
@@ -26,7 +27,8 @@ interface SafeParser<T> {
  *   otherwise:
  *     1. adds the user to room:{id}:participants, unless already there (keeps the first enteredAt)
  *     2. tells the room: participant-entered on rooms/{id}/events
- *     3. replies with a room token, the room's data, the topics and who is in the room
+ *     3. replies with a room token, the room's data, the topics, who is in the room and the
+ *        room's call (from call:{id}: null unless someone is in it)
  * Safe to repeat: the same list, the same event; only the token is fresh.
  */
 export class EnterRoom implements IEvent {
@@ -87,7 +89,13 @@ export class EnterRoom implements IEvent {
       throw new PermanentError("ROOM_NOT_FOUND", "Room not found");
     }
 
-    const participants = await this.participants(participantsKey);
+    const [participants, call] = await Promise.all([
+      this.participants(participantsKey),
+      this.redis.get(
+        RedisKeyFactory.call(String(roomId)),
+        this.lenient(CallSchema, `call:${roomId}`),
+      ),
+    ]);
     const me = participants.find((participant) => participant.id === userId);
     if (!me) {
       // Removed between the two calls above (a REST leave, or the room deleted): retry decides.
@@ -116,6 +124,12 @@ export class EnterRoom implements IEvent {
       membership: { role: room.host_id === userId ? "host" : "member" },
       topics: { events: `rooms/${roomId}/events` },
       participants,
+      // A claim without anyone in it (join-call sent, nobody connected yet, or the last person
+      // left less than 30 s ago) isn't a call to show.
+      call:
+        call?.participants && call.participants > 0
+          ? { startedAt: call.startedAt, participants: call.participants }
+          : null,
     };
     return { data: result };
   }

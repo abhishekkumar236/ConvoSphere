@@ -51,7 +51,7 @@ const PLACE = `
 `;
 
 /**
- * KEYS: call:{roomId}. ARGV: node id, then "keep" + ttl ms, or "release".
+ * KEYS: call:{roomId}. ARGV: node id, then "keep" + ttl ms, "count" + participants, or "release".
  * Acts only if call:{roomId} names this node → 1, else 0 (gone, or another node's now).
  */
 const OWNED = `
@@ -59,7 +59,14 @@ const OWNED = `
   if not raw then return 0 end
   local decoded, call = pcall(cjson.decode, raw)
   if not decoded or type(call) ~= "table" or call.node ~= ARGV[1] then return 0 end
-  if ARGV[2] == "keep" then redis.call("PEXPIRE", KEYS[1], ARGV[3]) else redis.call("DEL", KEYS[1]) end
+  if ARGV[2] == "keep" then
+    redis.call("PEXPIRE", KEYS[1], ARGV[3])
+  elseif ARGV[2] == "count" then
+    call.participants = tonumber(ARGV[3])
+    redis.call("SET", KEYS[1], cjson.encode(call), "KEEPTTL")
+  else
+    redis.call("DEL", KEYS[1])
+  end
   return 1
 `;
 
@@ -105,6 +112,11 @@ export class CallPlacement {
   /** The hosting node, while the call runs: pushes the expiry back. false = not this node's any more. */
   async keepAlive(roomId: number, nodeId: string): Promise<boolean> {
     return this.owned(roomId, [nodeId, "keep", String(CallPlacement.CLAIM_TTL_MS)]);
+  }
+
+  /** The hosting node, on every join and leave: how many are in the call (read by enter-room). Keeps the expiry. */
+  async setParticipants(roomId: number, nodeId: string, count: number): Promise<boolean> {
+    return this.owned(roomId, [nodeId, "count", String(count)]);
   }
 
   /** The hosting node, when the call ends: deletes call:{roomId} if it still names nodeId. */

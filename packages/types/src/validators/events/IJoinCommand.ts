@@ -32,4 +32,9 @@ export interface EnterRoomResult {
   topics: { events: string };
   /** Who is in the room now, the sender included, oldest first. Later changes come as RoomEvents. */
   participants: Participant[];
+  /**
+   * The room's call, if anyone is in it now: { startedAt, participants: 3 }. null = no call.
+   * Later changes come as call events (CallEvent) on the same topic.
+   */
+  call: { startedAt: string; participants: number } | null;
 }

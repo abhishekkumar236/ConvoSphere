@@ -34,6 +34,22 @@ export const SignalingRequestData = {
   /** The app's receive capabilities (mediasoup-client device.rtpCapabilities): start receiving others. */
   "start-receiving": z.object({ rtpCapabilities: MediaParams }),
   "resume-consumer": z.object({ consumerId: MediaId }),
+  /**
+   * What this screen shows, sent whenever it changes. Cameras not listed are paused, and closed
+   * after 30 s hidden. Before the first set-layout: the first 9 cameras, small.
+   *   { "tiles": [{ "userId": 43, "size": "large", "pinned": true }, { "userId": 44, "size": "small" }] }
+   */
+  "set-layout": z.object({
+    tiles: z
+      .array(
+        z.object({
+          userId: z.number().int().positive(),
+          size: z.enum(["large", "medium", "small"]),
+          pinned: z.boolean().default(false),
+        })
+      )
+      .max(15),
+  }),
   leave: z.object({}),
 } as const;
 
@@ -53,6 +69,10 @@ export type SignalingErrorCode =
   | "TEMPORARY_FAILURE" // Redis unreachable: try again
   | "INTERNAL";
 
+/** One tile of set-layout. */
+export type LayoutTile = SignalingData<"set-layout">["tiles"][number];
+export type TileSize = LayoutTile["size"];
+
 /** Someone in the call, as the others see them. */
 export interface CallParticipantInfo {
   userId: number;
@@ -60,5 +80,9 @@ export interface CallParticipantInfo {
   role: "host" | "member";
 }
 
-/** Why the node ended a session (sent as an event, then the socket closes). */
-export type SessionEndReason = "replaced" | "call-failed" | "node-stopping";
+/**
+ * Why the node ended a session (sent as an event, then the socket closes).
+ *   removed: { "reason": "not-a-member" | "room-deleted" } (membership re-check, every 30 s)
+ */
+export type SessionEndReason = "replaced" | "call-failed" | "node-stopping" | "removed";
+export type RemovedReason = "not-a-member" | "room-deleted";

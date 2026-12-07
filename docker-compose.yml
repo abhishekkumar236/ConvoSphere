@@ -132,5 +132,8 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+      # Only for call events; the node also starts (and keeps retrying) without it.
+      rabbitmq:
+        condition: service_started
     networks:
       - convosphere

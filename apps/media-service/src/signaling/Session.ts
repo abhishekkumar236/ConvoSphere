@@ -38,6 +38,7 @@ const CLOSE = {
   "join-refused": 4002,
   replaced: 4003,
   "call-failed": 4004,
+  removed: 4005,
 } as const;
 
 /**
@@ -91,9 +92,9 @@ export class Session {
     if (this.socket.readyState === this.socket.OPEN) this.socket.send(JSON.stringify({ event, data }));
   }
 
-  /** The participant's link: the server ends the session (replaced, call failed, node stopping). */
-  end(reason: SessionEndReason): void {
-    this.notify(reason, {});
+  /** The participant's link: the server ends the session (replaced, call failed, node stopping, removed). */
+  end(reason: SessionEndReason, data: object = {}): void {
+    this.notify(reason, data);
     this.close(reason);
   }
 
@@ -157,16 +158,21 @@ export class Session {
         return { data: {} };
       case "close-producer":
         participant.producer(this.parse("close-producer", data).producerId).close();
-        return { data: {} };
+        // A camera fewer: someone limited to 9 may get another one now.
+        return { data: {}, after: () => call.refreshAll(participant) };
       case "start-receiving": {
         const { rtpCapabilities } = this.parse("start-receiving", data);
         // As above: mediasoup validates the capabilities in canConsume / consume.
         participant.startReceiving(rtpCapabilities as types.RtpCapabilities);
-        return { data: {}, after: () => call.sendExisting(participant) };
+        return { data: {}, after: () => call.refresh(participant) };
       }
       case "resume-consumer":
         await participant.resumeConsumer(this.parse("resume-consumer", data).consumerId);
         return { data: {} };
+      case "set-layout": {
+        const { tiles } = this.parse("set-layout", data);
+        return { data: {}, after: () => call.setLayout(participant, tiles) };
+      }
       case "leave":
         this.parse("leave", data);
         return { data: {}, after: () => this.close("left") };
@@ -205,9 +211,9 @@ export class Session {
         throw new SignalingError("WRONG_NODE", "This call is not on this server any more: send join-call again");
       }
 
-      let call = await this.deps.calls.open(ticket.roomId);
+      let call = await this.deps.calls.open(ticket.roomId, claim.startedAt);
       // The call closed between open() and here (e.g. its worker died): open a new one.
-      if (call.closed) call = await this.deps.calls.open(ticket.roomId);
+      if (call.closed) call = await this.deps.calls.open(ticket.roomId, claim.startedAt);
       if (this.ended) throw new SignalingError("NOT_ALLOWED", "Socket closed");
 
       const participant = new Participant({ userId: ticket.sub, username: ticket.username, role: ticket.role }, this);
@@ -216,7 +222,12 @@ export class Session {
       this.call = call;
       clearTimeout(this.joinTimer);
       return {
-        data: { you: participant.info, routerRtpCapabilities: call.router.rtpCapabilities, participants: others },
+        data: {
+          you: participant.info,
+          routerRtpCapabilities: call.router.rtpCapabilities,
+          participants: others,
+          activeSpeaker: call.activeSpeaker,
+        },
       };
     } catch (error) {
       setImmediate(() => this.close("join-refused"));
