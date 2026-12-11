@@ -7,7 +7,9 @@
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./validators/users": "./src/validators/api/users.validator.ts",
+    "./validators/rooms": "./src/validators/api/rooms.validator.ts"
   },
   "keywords": [],
   "author": "",

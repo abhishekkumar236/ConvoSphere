@@ -1,0 +1,18 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "nextjs", "jsx-a11y", "import", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    // React 17+ JSX transform: no `import React` needed.
+    "react/react-in-jsx-scope": "off",
+    // `import "./globals.css"` is how Next loads global CSS; `import "server-only"` fails the
+    // build if a server file is pulled into the browser bundle.
+    "import/no-unassigned-import": ["warn", { "allow": ["**/*.css", "server-only"] }]
+  },
+  "ignorePatterns": [".next", "playwright-report", "test-results", "next-env.d.ts"]
+}

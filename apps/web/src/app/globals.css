@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+/*
+ * Aurora Glass design tokens (docs/web-plan.md). Dark is the default; the theme script in
+ * layout.tsx switches <html data-theme> to "light" before the first paint.
+ * Components use the Tailwind names from @theme below (bg-page, text-muted, ...), never raw hex.
+ */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #070a1c;
+  --text: #eef0ff;
+  --muted: #a9b0d6;
+  --glass: rgb(16 20 48 / 0.62);
+  /* Used where backdrop-filter is unsupported, so text keeps its contrast. */
+  --glass-solid: #111536;
+  --glass-hover: rgb(26 31 70 / 0.72);
+  --edge: rgb(255 255 255 / 0.14);
+  /* Lines inside a panel (dividers, outlined controls). */
+  --line: rgb(255 255 255 / 0.14);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 20px 50px -20px rgb(0 0 0 / 0.5);
+  --field: rgb(7 10 28 / 0.55);
+  --accent: linear-gradient(120deg, #b9a6ff, #7ee8d6);
+  --on-accent: #0a0b22;
+  --link: #b9a6ff;
+  --danger: #fda4af;
+  --live: #5eead4;
+  /* "r g b" of the main glow, for rgb(var(--glow) / alpha). */
+  --glow: 124 92 255;
+  --tile-from: #2c2f3b;
+  --tile-to: #13151b;
+  --aurora-1: #7c5cff;
+  --aurora-2: #2dd4bf;
+  --aurora-3: #f472b6;
+  --aurora-opacity: 0.55;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --page: #eef0fb;
+  --text: #16133a;
+  --muted: #545a80;
+  --glass: rgb(255 255 255 / 0.72);
+  --glass-solid: #ffffff;
+  --glass-hover: rgb(255 255 255 / 0.9);
+  --edge: rgb(255 255 255 / 0.9);
+  --line: rgb(22 19 58 / 0.12);
+  --glass-shadow: inset 0 1px 0 #fff, 0 20px 50px -24px rgb(40 30 110 / 0.25);
+  --field: rgb(255 255 255 / 0.8);
+  --accent: linear-gradient(120deg, #5b3fd6, #0f766e);
+  --on-accent: #ffffff;
+  --link: #5b3fd6;
+  --danger: #be123c;
+  --live: #0f766e;
+  --glow: 91 63 214;
+  --aurora-1: #b8a8ff;
+  --aurora-2: #9be7dc;
+  --aurora-3: #fbc4de;
+  --aurora-opacity: 0.9;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-edge: var(--edge);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-link: var(--link);
+  --color-danger: var(--danger);
+  --color-live: var(--live);
+  --color-on-accent: var(--on-accent);
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sora), var(--font-geist), ui-sans-serif, sans-serif;
+}
+
+@layer base {
+  body {
+    background: var(--page);
+    color: var(--text);
+    font-family: var(--font-sans);
+  }
+  :focus-visible {
+    outline: 2px solid var(--link);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: rgb(var(--glow) / 0.35);
+  }
+}
+
+/* Frosted panel. */
+@utility glass {
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(22px) saturate(1.4);
+  @supports not (backdrop-filter: blur(1px)) {
+    background: var(--glass-solid);
+  }
+}
+
+/* The main gradient (primary buttons). */
+@utility bg-accent {
+  background-image: var(--accent);
+}
+
+/* Video tile placeholder: dark in both themes, like real video. */
+@utility bg-tile {
+  background-image: linear-gradient(160deg, var(--tile-from), var(--tile-to));
+}
